@@ -10,6 +10,7 @@ import { zonedTimeToUtc } from "@/lib/time/zone";
 
 export const BOOKING_STATES = ["review", "expired", "stale", "requested", "canceled", "unavailable"] as const;
 export type BookingReview = Pick<ClientQuote, "id" | "propertyId" | "service" | "frequency" | "repeats" | "note" | "expiresAt" | "lines" | "totalCents" | "estimatedMinutes" | "home" | "jobId" | "planId"> & {
+  reservedWindow?: boolean;
   requestedStart: string;
   state: (typeof BOOKING_STATES)[number];
 };
@@ -69,7 +70,7 @@ export function toBookingReview(v: unknown): BookingReview {
   if ((["requested", "canceled"].includes(state) !== (jobId !== null)) || (planId && (!terms.repeats || !jobId)))
     throw new Error("Booking outcome unavailable");
   return { id: quoteId(r.id), propertyId: quoteId(r.propertyId), ...terms, ...toPricedTerms(r),
-    requestedStart: instant(r.requestedStart), expiresAt: instant(r.expiresAt), note: text(r.note), state, jobId, planId,
+    ...(r.reservedWindow === true ? { reservedWindow:true } : {}), requestedStart: instant(r.requestedStart), expiresAt: instant(r.expiresAt), note: text(r.note), state, jobId, planId,
     home: { street: text(home.street), city: text(home.city), state: text(home.state), zip: text(home.zip) } };
 }
 export function bookingReviewMatches(action: BookingAction, review: BookingReview): boolean {

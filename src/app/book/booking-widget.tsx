@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState, type HTMLInputTypeAttribute } from "react";
 import {
   FREQUENCY_LABELS,
@@ -64,6 +65,9 @@ export function BookingWidget({
     halfBaths: 0,
   });
 
+  function carryChoice() {
+    document.cookie = `cleanChoice=${service}.${frequency}; Max-Age=1800; Path=/; SameSite=Lax`;
+  }
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
@@ -387,6 +391,13 @@ export function BookingWidget({
         ) : null}
       </div>
 
+      {stage === "quote" && !demo && quote && <section className="card space-y-3 p-5">
+        <h2 className="text-lg font-semibold text-navy">Choose your appointment</h2>
+        <p className="text-sm text-ink-2">Sign in or add your home for exact pricing and appointment options. We’ll carry over your service and frequency.</p>
+        <Link href="/customer/book" prefetch={false} onClick={carryChoice} className="primary-action w-full">Book with my account</Link>
+        <Link href="/signup" prefetch={false} onClick={carryChoice} className="secondary-action w-full">Create an account</Link>
+        <p className="text-sm">Prefer help from the office? Continue below to send a request.</p>
+      </section>}
       {stage === "quote" ? (
         <button
           type="button"

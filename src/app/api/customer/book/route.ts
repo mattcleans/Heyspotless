@@ -9,6 +9,7 @@ export const maxDuration = 60;
 function failure(code?: string) {
   const [status, error] = code === "42501" ? [403, "Use the Client account connected to this home."]
     : code === "PBR01" ? [409, "Continue a saved price review, or let it expire, before starting another."]
+    : code === "PBS01" ? [409, "That opening no longer fits this visit. Edit your request and choose another time."]
     : code === "PBO01" ? [409, "Another visit already uses this time for your home. Check your visits or choose a different time."]
     : code === "PT409" ? [409, "The review changed or expired. Review your choices again before requesting the clean."]
     : ["22023", "23514"].includes(code ?? "") ? [400, "Check your saved home, service, extras and future Dallas appointment."]

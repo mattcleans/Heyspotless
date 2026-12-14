@@ -1,4 +1,6 @@
 "use client";
+import { SaveCardButton } from "../account/billing-actions";
+import { optionsForHome, type Calendar } from "@/lib/booking/calendar";
 import { BookingRequestTerms } from "@/components/booking-request-terms";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { useRouter } from "next/navigation";
@@ -15,7 +17,7 @@ const time = (s: string) => `${formatDateTimeInZone(new Date(s))} · Dallas time
 function Receipt({ review, headingRef }: { review: BookingReview; headingRef?: RefObject<HTMLHeadingElement | null> }) {
   const saved = review.state === "requested", canceled = review.state === "canceled";
   return <section className="visit-feature mt-5">
-    <h2 ref={headingRef} tabIndex={-1} className="text-xl font-semibold text-navy">{saved ? "Request saved" : canceled ? "This visit was canceled" : "Saved visit unavailable"}</h2>
+    <h2 ref={headingRef} tabIndex={-1} className="text-xl font-semibold text-navy">{saved ? review.reservedWindow ? "Opening reserved at booking" : "Request saved" : canceled ? "This visit was canceled" : "Saved visit unavailable"}</h2>
     <BookingRequestTerms review={review} />
     <p className="mt-2 text-sm text-ink-2">{saved ? "Open your visit for the current appointment, matching and approval status. A request does not confirm a Cleaner. No payment was taken here."
       : canceled ? "This receipt retains your original request. Open the visit for its cancellation and fee details."
@@ -24,12 +26,13 @@ function Receipt({ review, headingRef }: { review: BookingReview; headingRef?: R
     {review.planId && <Link href="/customer/schedules" className="secondary-action mt-3 inline-flex">Manage recurring schedule</Link>}
   </section>;
 }
-export function BookingForm({ homes, initialService = "standard", initialHome, reviews, demo = false }: {
+export function BookingForm({ homes, initialService = "standard", initialHome, reviews, demo = false, calendar, billing, initialFrequency="one_time" }: {
+  calendar?: Calendar; billing?: {automatic:boolean;enabled:boolean}; initialFrequency?: Frequency;
   homes: BookingHome[]; initialService?: ServiceType; initialHome?: string; reviews: BookingReview[]; demo?: boolean;
 }) {
   const router = useRouter(), heading = useRef<HTMLHeadingElement>(null);
   const [propertyId, setHome] = useState(homes.find(h => h.id === initialHome)?.id ?? homes[0]?.id ?? ""), [service, setService] = useState<ServiceType>(initialService),
-    [frequency, setFrequency] = useState<Frequency>("one_time"),
+    [frequency, setFrequency] = useState<Frequency>(initialFrequency),
     [start, setStart] = useState(""), [extras, setExtras] = useState<Record<string, number>>({}), [note, setNote] = useState(""),
     [review, setReview] = useState<BookingReview | null>(null), [pending, setPending] = useState<BookingAction | null>(null),
     [busy, setBusy] = useState(false), [error, setError] = useState(""), [signIn, setSignIn] = useState(false),
@@ -40,6 +43,8 @@ export function BookingForm({ homes, initialService = "standard", initialHome, r
   useEffect(() => { if (review) heading.current?.focus(); }, [review]);
   let estimate = null;
   try { if (home) estimate = buildQuote(service, frequency, home.rooms, Object.entries(extras).filter(([, q]) => q > 0).map(([itemKey, quantity]) => ({ itemKey, quantity }))); } catch { /* The exact server review is authoritative. */ }
+  const times = home && calendar ? optionsForHome(calendar,home.zip,estimate?.estimatedMinutes ?? 0) : null;
+  const currentStart = times && !times.includes(start) ? "" : start;
   async function save(action: BookingAction) {
     if (busy || demo) return;
     setPending(action); setBusy(true); setError("");
@@ -47,6 +52,7 @@ export function BookingForm({ homes, initialService = "standard", initialHome, r
       const res = await fetch("/api/customer/book", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(action) });
       const data: unknown = await res.json().catch(() => null);
       if (!res.ok) {
+        if(res.status===409) router.refresh();
         setError(typeof (data as { error?: unknown })?.error === "string" ? (data as { error: string }).error : "Could not confirm the save. Retry the same action.");
         if ([400, 403, 409].includes(res.status)) { setPending(null); if (action.action === "confirm") setNeedsReview(true); }
         if (res.status === 401) setSignIn(true);
@@ -54,6 +60,7 @@ export function BookingForm({ homes, initialService = "standard", initialHome, r
       }
       const result = toBookingReview(data);
       if (!bookingReviewMatches(parseBookingAction(action), result)) throw new Error("Wrong review");
+      if(result.state==="requested") document.cookie="cleanChoice=; Path=/; Max-Age=0; SameSite=Lax";
       setReview(result); setPending(null); setNeedsReview(false); router.refresh();
     } catch { setError("We could not confirm the save. Retry the same action to recover its result; your choices are still here."); }
     finally { setBusy(false); }
@@ -94,22 +101,38 @@ export function BookingForm({ homes, initialService = "standard", initialHome, r
         <button disabled={busy || !!pending || signIn} className="secondary-action mt-3 w-full" onClick={edit}>Edit and review again</button>
         {needsReview && <a href="" className="secondary-action mt-3 inline-flex">Refresh saved home details</a>}
       </section> : <form className="space-y-5" onSubmit={e => { e.preventDefault(); if (choicesLocked || demo || !home) return;
-        void save({ action: "review", id: crypto.randomUUID(), propertyId, service, frequency, start, repeats,
+        void save({ action: "review", id: crypto.randomUUID(), propertyId, service, frequency, start:currentStart, repeats,
           extras: Object.entries(extras).filter(([, q]) => q > 0).map(([itemKey, quantity]) => ({ itemKey, quantity })), note }); }}>
         <fieldset disabled={choicesLocked || demo} className="space-y-5">
-          <label className="block text-sm font-medium">Your saved home<select className={field} value={propertyId} onChange={e => setHome(e.target.value)}>{homes.map(h => <option key={h.id} value={h.id}>{h.street}, {h.city}</option>)}</select></label>
+          <label className="block text-sm font-medium">Your saved home<select className={field} value={propertyId} onChange={e => { setStart(""); setHome(e.target.value); }}>{homes.map(h => <option key={h.id} value={h.id}>{h.street}, {h.city}</option>)}</select></label>
           {home && <p className="text-sm text-ink-2">{home.rooms.bedrooms} bedrooms, {home.rooms.bathrooms} full baths, {home.rooms.halfBaths ?? 0} half baths, {home.rooms.kitchens ?? 1} kitchens, {home.rooms.livingRooms ?? 1} living rooms and {home.rooms.utilityRooms ?? 1} utility rooms. <Link href="/customer/account/homes" className="underline">Review home instructions</Link>.</p>}
           <label className="block text-sm font-medium">Service<select className={field} value={service} onChange={e => { setService(e.target.value as ServiceType); setFrequency("one_time"); }}>{SERVICE_TYPES.map(s => <option key={s} value={s}>{SERVICE_LABELS[s]}</option>)}</select></label>
           <label className="block text-sm font-medium">How often<select className={field} value={frequency} onChange={e => setFrequency(e.target.value as Frequency)}>{frequenciesForService(service).map(f => <option key={f} value={f}>{f === "one_time" ? "Just this clean" : FREQUENCY_LABELS[f]}</option>)}</select></label>
           <p className="text-sm text-ink-2">{repeats ? "This requests an additional recurring schedule. Review its exact pattern and price before confirming." : "One visit only. No recurring schedule is created."}</p>
+          {times ? <div>
+            <label className="block text-sm font-medium">Available starts · Dallas time
+              <select className={field} required value={currentStart} onChange={e=>setStart(e.target.value)}>
+                <option value="">Choose a first visit</option>
+                {times.map(t=><option key={t} value={t}>{t.replace("T"," · ")}</option>)}
+              </select>
+            </label>
+            <p className="mt-2 text-sm text-ink-2">{times.length ? "We reserve your first opening when you submit the reviewed price. Cleaner matching follows separately." : "No published opening fits this clean. Contact the office or check back later."}</p>
+          </div> : <div>
           <label className="block text-sm font-medium">Preferred appointment · Dallas time<input type="datetime-local" required className={field} value={start} onChange={e => setStart(e.target.value)} /></label>
+            <p className="mt-2 text-sm text-ink-2">The office will check availability for this ZIP before confirming.</p></div>}
           <fieldset className="divide-y divide-line"><legend className="mb-2 text-sm font-semibold">Extras</legend>{EXTRAS.map(extra => <label key={extra.itemKey} className="flex items-center justify-between gap-3 py-3 text-sm"><span className="min-w-0">{extra.name}<span className="block text-ink-2">{formatCents(extra.priceCents)} {extra.unitLabel}</span></span><input aria-label={`${extra.name} quantity`} type="number" min={0} max={20} step={1} className="min-h-11 w-20 shrink-0 rounded-lg border border-line px-3 py-2 text-base" value={extras[extra.itemKey] ?? 0} onChange={e => setExtras(old => ({ ...old, [extra.itemKey]: Number(e.target.value) }))} /></label>)}</fieldset>
           <label className="block text-sm font-medium">Notes for this clean<textarea maxLength={1500} rows={3} className={field} value={note} onChange={e => setNote(e.target.value)} /></label>
         </fieldset>
         <div className="flex flex-wrap items-baseline justify-between gap-3 border-t border-line pt-4"><span className="text-sm">Estimated {repeats ? "price per clean" : "visit price"}</span><span className="text-2xl font-semibold nums text-navy">{estimate ? formatCents(estimate.totalCents) : "Review for price"}</span></div>
         <p className="text-sm text-ink-2">Review the exact price before requesting this appointment. Your existing contact details and home instructions stay connected.</p>
-        <button disabled={choicesLocked || demo || !home} className="primary-action w-full" type="submit">{demo ? "Preview only · saving is off" : busy ? "Reviewing…" : "Review exact price"}</button>
+        <button disabled={choicesLocked || demo || !home || times?.length===0} className="primary-action w-full" type="submit">{demo ? "Preview only · saving is off" : busy ? "Reviewing…" : "Review exact price"}</button>
       </form>}
+    {review?.state==="requested" && <section className="card mt-5 p-5">
+      <h2 className="text-lg font-semibold">Payment after service</h2>
+      <p className="mt-2 text-sm">Review invoices and receipts in <Link href="/customer/account" className="underline">your account</Link>. Your visit is saved even if you leave now.</p>
+      {billing && <><p className="mt-3 text-sm">Optional · Add a card securely with Stripe. You’ll return to your account.</p>
+        <SaveCardButton hasCard={false} autopayEnabled={billing.enabled} allowAutopay={billing.automatic}/></>}
+    </section>}
     {error && <p role="alert" className="mt-4 whitespace-pre-wrap text-sm text-bad">{error}</p>}
     {signIn && <Link href="/login?next=%2Fcustomer%2Fbook" className="secondary-action mt-4 inline-flex">Sign in to continue</Link>}
     {pending && !signIn && <button disabled={busy} onClick={() => void save(pending)} className="primary-action mt-4 w-full">{busy ? "Checking…" : "Retry the same action"}</button>}

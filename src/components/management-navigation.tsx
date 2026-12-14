@@ -12,6 +12,7 @@ const groups: {
     items: [
       { href: "/admin", label: "Overview", icon: "home" },
       { href: "/admin/schedule", label: "Schedule", icon: "calendar" },
+      { href: "/admin/bookings", label: "Online bookings", icon: "calendar" },
       { href: "/admin/review", label: "Visit review", icon: "calendar" },
       { href: "/admin/automation", label: "Automation", icon: "sparkle" },
       { href: "/admin/dispatch", label: "Matching", icon: "people" },
