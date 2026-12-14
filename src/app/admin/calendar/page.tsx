@@ -1,3 +1,7 @@
+import { createClient } from "@/lib/supabase/server";
+import { DispatchBoard } from "./dispatch-board";
+import { color, totals, type Plan } from "./planning";
+import { formatCents } from "@/lib/money";
 import Link from "next/link";
 import { getRepository } from "@/lib/data";
 import { SERVICE_LABELS } from "@/lib/pricing/price-book";
@@ -44,6 +48,37 @@ export default async function Calendar({
   const jobs = (await repo.listJobs({ scheduledRange })).sort(
     (a, b) => Number(a.scheduledStart) - Number(b.scheduledStart),
   );
+  const response = repo.isDemo
+    ? null
+    : await (
+        await createClient()
+      ).rpc("office_plan", {
+        p_from: scheduledRange.from.toISOString(),
+        p_until: scheduledRange.until.toISOString(),
+      });
+  if (response?.error) throw Error("Could not verify dispatch availability.");
+  const plan: Plan = response?.data ?? {};
+  const slots =
+    !repo.isDemo && view === "day"
+      ? await (await createClient()).rpc("office_openings", { p_day: day })
+      : null;
+  if (slots?.error) throw Error("Unable to verify available times.");
+  const openings: {
+    zip: string;
+    starts: { start: string; minutes: number }[];
+  }[] = slots?.data ?? [];
+  const summary = totals(jobs, plan);
+  const rows = jobs
+    .filter((j) => plan[j.id]?.choices.length)
+    .map((j) => ({
+      id: j.id,
+      label:
+        time.format(j.scheduledStart!) +
+        " · " +
+        j.customerName +
+        " · " +
+        j.city,
+    }));
   const groups = new Map<CalendarDate, typeof jobs>();
   for (const job of jobs) {
     if (!job.scheduledStart) continue;
@@ -55,7 +90,10 @@ export default async function Calendar({
     view === "month"
       ? fmt({ month: "long", year: "numeric" }).format(startOfCalendarDay(day))
       : view === "week"
-        ? date.formatRange(scheduledRange.from, startOfCalendarDay(days[6] ?? day))
+        ? date.formatRange(
+            scheduledRange.from,
+            startOfCalendarDay(days[6] ?? day),
+          )
         : fmt({
             weekday: "long",
             month: "long",
@@ -113,6 +151,73 @@ export default async function Calendar({
           ))}
         </nav>
       </div>
+      <div className="flex flex-wrap gap-4 mb-4 text-sm">
+        <Link className="underline" href="/admin/bookings">
+          Manage automatic ZIPs
+        </Link>
+        <Link className="underline" href="/admin/dispatch">
+          Review matching and offers
+        </Link>
+      </div>
+      {view === "day" && !repo.isDemo && (
+        <>
+          <div className="grid grid-cols-3 gap-2 mb-3">
+            {[
+              ["Booked value", formatCents(summary.booked)],
+              ["Est. labor", formatCents(summary.labor)],
+              ["Unassigned", summary.missing],
+            ].map(([label, value]) => (
+              <div key={label} className="card p-3">
+                <p className="text-xs">{label}</p>
+                <strong className="text-lg">{value}</strong>
+              </div>
+            ))}
+          </div>
+          <p className="text-xs mb-3">
+            Labor includes estimated on-site wages per employee and recorded
+            contractor payouts. Excludes travel, benefits and overtime.{" "}
+            {summary.unknown > 0 ? "Some labor costs are unavailable." : ""}
+          </p>
+          {openings.length > 0 && (
+            <details className="card p-4 mb-4">
+              <summary className="cursor-pointer font-semibold">
+                Available starts by ZIP · {openings.length} areas
+              </summary>
+              <p className="text-sm mt-2">
+                Each time shows the longest available shift segment. These are
+                alternatives and may use the same employee. Home-specific
+                restrictions apply at booking.
+              </p>
+              {openings.map((area) => (
+                <div className="mt-3" key={area.zip}>
+                  <strong>{area.zip}</strong>
+                  <div className="flex flex-wrap gap-2 mt-2">
+                    {area.starts.length
+                      ? area.starts.map((slot) => (
+                          <span
+                            key={slot.start}
+                            className="rounded-lg bg-teal-50 p-2 text-sm text-teal-900"
+                          >
+                            {time.format(new Date(slot.start))} · {slot.minutes}{" "}
+                            min
+                          </span>
+                        ))
+                      : "No openings in the 21-day booking window for this date."}
+                  </div>
+                </div>
+              ))}
+            </details>
+          )}
+          {rows.length > 0 ? (
+            <DispatchBoard plan={plan} rows={rows} />
+          ) : (
+            <p className="text-sm mb-3">
+              No eligible direct moves. Check shifts and open offers in
+              Matching.
+            </p>
+          )}
+        </>
+      )}
       <div className={styles.legend}>
         {["scheduled", "assigned", "in_progress", "complete", "canceled"].map(
           (s) => (
@@ -159,6 +264,10 @@ export default async function Calendar({
                   <p className="p-3 text-sm text-ink-2">No visits</p>
                 )}
                 {visits.slice(0, view === "month" ? 3 : undefined).map((j) => {
+                  const crew = plan[j.id]?.crew;
+                  const missing =
+                    crew?.length === 0 &&
+                    !["complete", "canceled"].includes(j.status);
                   const start = time.format(j.scheduledStart!),
                     status = JOB_LABELS[j.status] ?? j.status;
                   const detail = [
@@ -166,6 +275,7 @@ export default async function Calendar({
                     j.customerName,
                     SERVICE_LABELS[j.service],
                     j.city,
+                    ...(crew ?? []).map((c) => c.name),
                     status,
                   ].join(" · ");
                   return (
@@ -174,6 +284,19 @@ export default async function Calendar({
                       title={detail}
                       aria-label={detail}
                       href={"/admin/visits/" + j.id}
+                      style={
+                        j.status === "canceled"
+                          ? undefined
+                          : missing
+                            ? {
+                                borderLeftColor: "#be123c",
+                                background: "#fff1f2",
+                                color: "#9f1239",
+                              }
+                            : crew?.[0]
+                              ? { borderLeftColor: color(crew[0].id) }
+                              : undefined
+                      }
                       className={styles.event}
                       data-tone={tones[j.status]}
                     >
@@ -190,6 +313,13 @@ export default async function Calendar({
                             {SERVICE_LABELS[j.service]} · {j.city}
                           </span>
                           <span>{status}</span>
+                          {crew?.length ? (
+                            <strong>
+                              {crew.map((c) => c.name).join(", ")}
+                            </strong>
+                          ) : missing ? (
+                            <strong>Unassigned</strong>
+                          ) : null}
                         </>
                       )}
                     </Link>

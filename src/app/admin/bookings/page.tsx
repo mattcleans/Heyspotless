@@ -13,6 +13,17 @@ import { formatCents } from "@/lib/money";
 
 export const dynamic = "force-dynamic";
 const path = "/admin/bookings";
+async function zone(form: FormData) {
+  "use server";
+  const db = await createClient();
+  const { error } = await db.rpc("set_smart_zone", {
+    p_zip: String(form.get("zip")).trim(),
+    p_enabled: form.get("mode") === "auto",
+  });
+  revalidatePath("/customer/book");
+  revalidatePath(path);
+  redirect(path + (error ? "?result=failed" : "?result=saved"));
+}
 async function publish(data: FormData) {
   "use server";
   const args = windowInput(data);
@@ -40,9 +51,9 @@ export default async function Bookings({
     );
   const db = await createClient();
   if ((await repo.getCurrentProfile())?.role !== "admin") redirect("/login");
-  const { data, error } = await db.rpc("booking_calendar");
+  const { data, error } = await db.rpc("smart_calendar");
   if (error || !data) throw Error("Unable to load the booking calendar.");
-  const { visits, zones } = data as OfficeCalendar;
+  const { visits, zones, smart = [] } = data as OfficeCalendar;
   const windows = data.windows as (WindowRow & {
     open: number;
     taken: number;
@@ -70,6 +81,36 @@ export default async function Bookings({
           ))}
         </nav>
       </header>
+      <section className="card p-5 space-y-3">
+        <h2 className="text-xl font-semibold">Smart scheduling</h2>
+        <p className="text-sm">
+          Automatic ZIPs use employee shifts and travel buffers for the first
+          visit. This overrides published openings. Verify all outside
+          appointments and shifts before turning it on. Switching back restores
+          published times or manual requests.
+        </p>
+        <p className="font-semibold">
+          Automatic ZIPs · {smart.join(", ") || "None"}
+        </p>
+        <form action={zone} className="flex items-end gap-3 flex-wrap">
+          <label>
+            Service ZIP
+            <input
+              required
+              pattern="[0-9]{5}"
+              inputMode="numeric"
+              name="zip"
+              className={field}
+            />
+          </label>
+          <button className="primary-action" name="mode" value="auto">
+            Use employee shifts
+          </button>
+          <button className="secondary-action" name="mode" value="manual">
+            Return to manual
+          </button>
+        </form>
+      </section>
       <section className="card p-5">
         <h2 className="text-xl font-semibold">Publish availability</h2>
         <p className="my-3 text-sm">
@@ -192,7 +233,8 @@ export default async function Bookings({
             </span>
             <span>
               {v.service} · {v.freq.replaceAll("_", " ")} ·{" "}
-              {formatCents(v.cents)} · {v.status} · {v.reserved ? "Reserved at booking" : "Manual request"}
+              {formatCents(v.cents)} · {v.status} ·{" "}
+              {v.reserved ? "Reserved at booking" : "Manual request"}
             </span>
           </Link>
         ))}

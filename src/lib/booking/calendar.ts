@@ -1,6 +1,15 @@
 import { toLocalInputValue, zonedTimeToUtc } from "@/lib/time/zone";
-export type WindowRow = { zip: string; start: string; minutes: number };
-export type Calendar = { zones: string[]; windows: WindowRow[] };
+export type WindowRow = {
+  home?: string;
+  zip: string;
+  start: string;
+  minutes: number;
+};
+export type Calendar = {
+  smart?: string[];
+  zones: string[];
+  windows: WindowRow[];
+};
 export type OfficeCalendar = Calendar & {
   visits: {
     id: string;
@@ -18,11 +27,15 @@ export function optionsForHome(
   calendar: Calendar,
   zip: string,
   minutes: number,
+  home?: string,
 ) {
   const zone = zip.slice(0, 5);
   if (!calendar.zones.includes(zone)) return null;
   return calendar.windows
-    .filter((w) => w.zip === zone && w.minutes >= minutes)
+    .filter(
+      (w) =>
+        w.zip === zone && (!w.home || w.home === home) && w.minutes >= minutes,
+    )
     .map((w) => toLocalInputValue(new Date(w.start)));
 }
 export function windowInput(data: FormData) {

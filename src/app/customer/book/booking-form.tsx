@@ -43,7 +43,7 @@ export function BookingForm({ homes, initialService = "standard", initialHome, r
   useEffect(() => { if (review) heading.current?.focus(); }, [review]);
   let estimate = null;
   try { if (home) estimate = buildQuote(service, frequency, home.rooms, Object.entries(extras).filter(([, q]) => q > 0).map(([itemKey, quantity]) => ({ itemKey, quantity }))); } catch { /* The exact server review is authoritative. */ }
-  const times = home && calendar ? optionsForHome(calendar,home.zip,estimate?.estimatedMinutes ?? 0) : null;
+  const times = home && calendar ? optionsForHome(calendar,home.zip,estimate?.estimatedMinutes ?? 0,home.id) : null;
   const currentStart = times && !times.includes(start) ? "" : start;
   async function save(action: BookingAction) {
     if (busy || demo) return;
@@ -116,7 +116,7 @@ export function BookingForm({ homes, initialService = "standard", initialHome, r
                 {times.map(t=><option key={t} value={t}>{t.replace("T"," · ")}</option>)}
               </select>
             </label>
-            <p className="mt-2 text-sm text-ink-2">{times.length ? "We reserve your first opening when you submit the reviewed price. Cleaner matching follows separately." : "No published opening fits this clean. Contact the office or check back later."}</p>
+            <p className="mt-2 text-sm text-ink-2">{calendar?.smart?.includes(home?.zip.slice(0,5) ?? "") ? times.length ? "A cleaner will be assigned when you confirm your first visit. Availability is shown for the next 21 days." : "No available shift fits this clean in the next 21 days." : times.length ? "We reserve your first opening when you submit the reviewed price. Cleaner matching follows separately." : "No published opening fits this clean. Contact the office or check back later."}</p>
           </div> : <div>
           <label className="block text-sm font-medium">Preferred appointment · Dallas time<input type="datetime-local" required className={field} value={start} onChange={e => setStart(e.target.value)} /></label>
             <p className="mt-2 text-sm text-ink-2">The office will check availability for this ZIP before confirming.</p></div>}

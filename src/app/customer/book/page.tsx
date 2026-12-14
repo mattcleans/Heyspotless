@@ -23,7 +23,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
   const [choice,cadence] = (await cookies()).get("cleanChoice")?.value.split(".") ?? [];
   const service = SERVICE_TYPES.find(s => s === (query.service ?? choice)) ?? "standard";
   const initialFrequency = frequenciesForService(service).find(f => f === cadence && service === choice) ?? "one_time";
-  const calendar = repo.isDemo ? null : await (await createClient()).rpc("booking_calendar");
+  const calendar = repo.isDemo ? null : await (await createClient()).rpc("smart_calendar");
   if(calendar && (calendar.error || !calendar.data)) throw Error("Unable to load availability. Refresh to try again.");
   const billing = !repo.isDemo && isBillingEnabled() && !(await repo.listPaymentMethods(customer.id)).length
     ? {automatic:isAutochargeEnabled(),enabled:Boolean(customer.autopayEnabled)} : undefined;

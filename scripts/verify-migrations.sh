@@ -3232,6 +3232,7 @@ as_super bash scripts/verify-client-quote-races.sh "$DB"
 # Owned-home Client requests: exact terms, ownership, saved retry and recurrence.
 as_super $PSQL -d "$DB" -f scripts/verify-owned-client-booking.sql
 as_super $PSQL -d "$DB" -f scripts/verify-booking-windows.sql
+as_super $PSQL -d "$DB" -f scripts/verify-smart-dispatch.sql
 as_super bash scripts/verify-owned-booking-races.sh "$DB"
 
 # Appointment readiness is rechecked under the saved job lock.
