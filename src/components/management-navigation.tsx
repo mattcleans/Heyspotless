@@ -11,6 +11,7 @@ const groups: {
     label: "Run the day",
     items: [
       { href: "/admin", label: "Overview", icon: "home" },
+      { href: "/admin/calendar", label: "Calendar", icon: "calendar" },
       { href: "/admin/schedule", label: "Schedule", icon: "calendar" },
       { href: "/admin/bookings", label: "Online bookings", icon: "calendar" },
       { href: "/admin/review", label: "Visit review", icon: "calendar" },

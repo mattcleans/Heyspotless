@@ -31,6 +31,7 @@ export default async function OverviewPage() {
             Keep every visit on track and every customer in the loop.
           </p>
         </div>
+        <Link href="/admin/calendar" className="secondary-action">View calendar</Link>
         <Link href="/admin/customers" className="primary-action">
           Book a customer
         </Link>

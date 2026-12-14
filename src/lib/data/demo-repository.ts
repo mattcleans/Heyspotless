@@ -110,6 +110,8 @@ export class DemoRepository implements Repository {
       .reverse()
       .concat(DEMO_JOBS.map(toJob))
       .map(withDemoContinuity);
+    const range = filter.scheduledRange;
+    if (range) jobs = jobs.filter(j => j.scheduledStart && j.scheduledStart >= range.from && j.scheduledStart < range.until);
     if (filter.customerId) jobs = jobs.filter((j) => j.customerId === filter.customerId);
     // Demo mode has no assignments table; every job is visible to the one
     // cleaner the demo signs in as.

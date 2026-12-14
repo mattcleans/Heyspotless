@@ -1,0 +1,185 @@
+.root {
+  min-width: 0;
+  --rule: #dce5ea;
+  --accent: #93520b;
+  --wash: #fff4d9;
+}
+.root [data-tone="blue"] {
+  --accent: #17549b;
+  --wash: #e7f1ff;
+}
+.root [data-tone="green"] {
+  --accent: #086754;
+  --wash: #def6ed;
+}
+.root [data-tone="purple"] {
+  --accent: #6a39a2;
+  --wash: #f1eaff;
+}
+.root [data-tone="gray"] {
+  --accent: #556473;
+  --wash: #eef1f4;
+}
+.toolbar,
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.toolbar {
+  justify-content: space-between;
+  margin: 28px 0 18px;
+}
+.toolbar nav {
+  display: flex;
+  padding: 3px;
+  background: #eef3f6;
+  border-radius: 12px;
+}
+.toolbar a {
+  display: grid;
+  place-items: center;
+  min-width: 40px;
+  height: 40px;
+  padding-inline: 14px;
+  border-radius: 9px;
+  text-transform: capitalize;
+  font-weight: 600;
+  font-size: 14px;
+}
+.toolbar div a {
+  border: 1px solid var(--rule);
+  background: white;
+}
+.toolbar a[aria-label] {
+  font-size: 24px;
+}
+.toolbar a:hover {
+  background: #e0ebef;
+}
+.toolbar a[aria-current] {
+  background: var(--color-navy, #13344a);
+  color: white;
+}
+.legend {
+  margin-bottom: 14px;
+  font-size: 12px;
+  gap: 6px 16px;
+}
+.legend span:before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 6px;
+  background: var(--accent);
+}
+.scroll {
+  overflow: auto;
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  background: white;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  min-width: 760px;
+  background: var(--rule);
+  gap: 1px;
+}
+.weekday {
+  text-align: center;
+  padding: 10px;
+  background: #f4f8fa;
+  font-size: 13px;
+  font-weight: 600;
+}
+.cell {
+  background: white;
+  min-height: 120px;
+  padding: 6px;
+}
+.cell[data-outside="true"] {
+  background: #f6f8fa;
+  color: #617282;
+}
+.cell[data-today="true"] {
+  background: #f0fbfa;
+  box-shadow: inset 0 3px #09887d;
+}
+.date {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px 5px;
+  margin-bottom: 4px;
+}
+.date strong {
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 29px;
+  border-radius: 50%;
+  font-size: 14px;
+}
+.date:hover strong,
+.cell[data-today="true"] .date strong {
+  background: #086d67;
+  color: white;
+}
+.event {
+  display: block;
+  margin: 4px 0;
+  padding: 6px 7px;
+  background: var(--wash);
+  color: var(--accent);
+  border-left: 3px solid var(--accent);
+  border-radius: 6px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.event:hover {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.event span {
+  display: block;
+  margin-top: 4px;
+}
+.event[data-tone="gray"] strong {
+  text-decoration: line-through;
+}
+.grid[data-view="month"] .event {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.single .event {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+  gap: 6px;
+  align-items: center;
+  padding: 16px;
+  font-size: 14px;
+}
+.single .event span {
+  margin: 0;
+}
+@media (max-width: 650px) {
+  .toolbar h2 {
+    order: -1;
+    width: 100%;
+  }
+  .toolbar a {
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 760px) {
+  .grid[data-view="month"] { min-width: 0; }
+  .grid[data-view="month"] .weekday { padding: 9px 0; font-size: 11px; }
+  .grid[data-view="month"] .cell { padding: 0; min-height: 64px; }
+  .grid[data-view="month"] .date { flex-direction: column; padding-inline: 0; min-height: 60px; }
+  .grid[data-view="month"] small { background: #d3f1eb; border-radius: 12px; padding: 1px 7px; color: #085b55; font-weight: 600; }
+  .grid[data-view="month"] .cell > a:not(.date) { display: none; }
+}

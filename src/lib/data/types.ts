@@ -162,6 +162,7 @@ export interface InvoiceFilter {
 }
 
 export interface JobFilter {
+  scheduledRange?: { from: Date; until: Date };
   /** Jobs with no cleaner assigned yet — the dispatch board's default view. */
   needingCleaner?: boolean;
   cleanerId?: string;

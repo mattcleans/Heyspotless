@@ -108,6 +108,7 @@ export class SupabaseRepository implements Repository {
       let query = this.db
         .from("jobs")
         .select(filter.cleanerId ? JOB_SELECT_FOR_CLEANER : JOB_SELECT);
+      if (filter.scheduledRange) query = query.gte("scheduled_start", filter.scheduledRange.from.toISOString()).lt("scheduled_start", filter.scheduledRange.until.toISOString());
       if (filter.needingCleaner) query = query.in("status", NEEDS_CLEANER);
       if (filter.customerId) query = query.eq("customer_id", filter.customerId);
       if (filter.cleanerId) query = query.eq("job_assignments.cleaner_id", filter.cleanerId);
