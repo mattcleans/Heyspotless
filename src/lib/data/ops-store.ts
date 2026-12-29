@@ -10,6 +10,7 @@ import {
 import { toCustomer, toProperty } from "./mappers";
 import type { Customer, Property } from "./types";
 import type { CustomerInput, JobInput, PropertyInput } from "./validate";
+import { requirePositiveQuotedPriceCents } from "../pricing/quoted-price";
 
 /**
  * Operator-driven writes — the counterpart to Repository, which reads.
@@ -159,6 +160,7 @@ export class SupabaseOpsStore implements OpsStore {
   }
 
   async createRecurringPlan(plan: PricedPlan): Promise<string> {
+    requirePositiveQuotedPriceCents(plan.agreedPriceCents);
     const { data, error } = await this.db
       .from("recurring_plans")
       .insert({
@@ -184,6 +186,7 @@ export class SupabaseOpsStore implements OpsStore {
   }
 
   async createJob(job: PricedJob): Promise<void> {
+    requirePositiveQuotedPriceCents(job.priceCents);
     const { error } = await this.db.from("jobs").insert({
       customer_id: job.customerId,
       property_id: job.input.propertyId,
@@ -223,10 +226,12 @@ export class DemoOpsStore implements OpsStore {
   }
 
   async createJob(job: PricedJob): Promise<void> {
+    requirePositiveQuotedPriceCents(job.priceCents);
     addDemoJob(job);
   }
 
   async createRecurringPlan(plan: PricedPlan): Promise<string> {
+    requirePositiveQuotedPriceCents(plan.agreedPriceCents);
     return addDemoRecurringPlan(plan);
   }
 }

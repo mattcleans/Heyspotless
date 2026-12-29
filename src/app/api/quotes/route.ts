@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getRepository } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { parseQuoteAction, toClientQuote } from "@/lib/quotes/types";
+import { isPositiveQuotedPriceCents } from "@/lib/pricing/quoted-price";
 function failure(code?: string) {
   if (code === "42501")
     return NextResponse.json(
@@ -94,6 +95,7 @@ export async function POST(request: NextRequest) {
       (b.action === "prepare" && q.propertyId !== b.propertyId)
     )
       return failure();
+    if (!isPositiveQuotedPriceCents(q.totalCents)) return failure("23514");
     if (
       (b.action === "book" && q.state !== "booked") ||
       (b.action === "withdraw" && q.state !== "withdrawn") ||

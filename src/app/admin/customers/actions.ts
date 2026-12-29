@@ -7,6 +7,10 @@ import { parseCustomer, parseJob, parseProperty, type Fields } from "@/lib/data/
 import { FREQUENCY_LABELS } from "@/lib/pricing/price-book";
 import { PriceBookError, buildQuote } from "@/lib/pricing/quote";
 import {
+  QuotedPriceError,
+  requirePositiveQuotedPriceCents,
+} from "@/lib/pricing/quoted-price";
+import {
   BUSINESS_TIME_ZONE,
   formatDateTimeInZone,
   todayIn,
@@ -160,13 +164,14 @@ export async function bookJob(
   let estimatedCleanMinutes: number;
   try {
     const quote = buildQuote(parsed.value.service, parsed.value.frequency, property.rooms);
-    priceCents = quote.totalCents;
+    if (quote == null) throw new QuotedPriceError();
+    priceCents = requirePositiveQuotedPriceCents(quote.totalCents);
     estimatedCleanMinutes = quote.estimatedMinutes;
   } catch (error) {
     // parseJob already rejects a pair the price book does not sell; this is the
     // backstop for anything else the price book refuses to quote, and it must
-    // never fall through to booking a job at $0.
-    if (error instanceof PriceBookError) {
+    // never fall through to booking a job at $0 or with no price at all.
+    if (error instanceof PriceBookError || error instanceof QuotedPriceError) {
       return { errors: { frequency: error.message }, values: fields };
     }
     return { message: messageOf(error), values: fields };

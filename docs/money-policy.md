@@ -181,6 +181,17 @@ against today-in-Chicago and never against a timestamp. See
 `src/lib/time/zone.ts`; the distinction is why an invoice due today no longer
 falls overdue at 7pm the previous evening.
 
+## Day-of cancellation fee
+
+A same-day cancellation is **50% of the job price**. The share lives in
+`DAY_OF_CANCELLATION_FEE_SHARE` and `dayOfCancellationFeeCents()` in
+`lib/billing/cancellation-fee.ts`. The fee is rounded to the nearest cent,
+half away from zero.
+
+This is a stated policy figure only. Nothing in this change charges a card,
+issues an invoice, or messages a customer. The existing reviewed $60
+cancellation-fee invoice path is unchanged.
+
 ## What this does not cover
 
 - **Recurring plans.** Booking with a recurring frequency prices *one* clean

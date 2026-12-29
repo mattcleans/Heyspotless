@@ -4,6 +4,7 @@ import { runDispatch } from "@/lib/dispatch/run";
 import { getRepository } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 import { bookingReviewMatches, parseBookingAction, toBookingReview } from "@/lib/booking/types";
+import { isPositiveQuotedPriceCents } from "@/lib/pricing/quoted-price";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 function failure(code?: string) {
@@ -31,6 +32,7 @@ export async function POST(request: NextRequest) {
     if (result.error) return failure(result.error.code);
     const review = toBookingReview(result.data);
     if (!bookingReviewMatches(body, review)) return failure();
+    if (!isPositiveQuotedPriceCents(review.totalCents)) return failure("23514");
     if (body.action === "confirm" && review.state === "requested" && review.jobId) {
       // The booking is already durable. Matching runs after the response, so
       // a slow or unavailable matcher cannot erase the saved request receipt.

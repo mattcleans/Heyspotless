@@ -2,6 +2,10 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isDemoMode } from "@/lib/supabase/env";
 import { buildQuote } from "@/lib/pricing/quote";
+import {
+  QuotedPriceError,
+  requirePositiveQuotedPriceCents,
+} from "@/lib/pricing/quoted-price";
 import { FREQUENCIES, SERVICE_TYPES, type Frequency, type ServiceType } from "@/lib/pricing/price-book";
 import { MessagingStore, LEAD_ACK } from "@/lib/messaging/store";
 import { leadAckMessage } from "@/lib/messaging/templates";
@@ -70,23 +74,32 @@ export async function POST(request: NextRequest) {
     utilityRooms: 1,
   };
 
-  let quoted: { totalCents: number; estimatedMinutes: number } | null = null;
+  // A lead is only stored with a real quoted price. If the price book cannot
+  // produce one — a throw, a missing total, or a total that is not above
+  // zero — the request is refused and nothing is written.
+  let quoted: { totalCents: number; estimatedMinutes: number };
   try {
     const quote = buildQuote(service, frequency, rooms);
-    quoted = { totalCents: quote.totalCents, estimatedMinutes: quote.estimatedMinutes };
-  } catch {
-    // An unsellable combination — Deep at weekly, say. The enquiry is still
-    // worth having; it just arrives without a number on it, and the office
-    // prices it by hand. Losing the lead over a form validation would be
-    // exactly backwards.
-    quoted = null;
+    if (quote == null) throw new QuotedPriceError();
+    quoted = {
+      totalCents: requirePositiveQuotedPriceCents(quote.totalCents),
+      estimatedMinutes: quote.estimatedMinutes,
+    };
+  } catch (error) {
+    const message =
+      error instanceof QuotedPriceError
+        ? error.message
+        : error instanceof Error && error.message
+          ? error.message
+          : "a quoted price greater than zero is required";
+    return NextResponse.json({ error: message }, { status: 400 });
   }
 
   // Worth knowing, never worth blocking on: if these disagree the widget and
   // the price book have drifted, which is the failure mode the shared pure
   // function exists to prevent.
   const shown = typeof body["shownTotalCents"] === "number" ? body["shownTotalCents"] : null;
-  if (quoted && shown !== null && shown !== quoted.totalCents) {
+  if (shown !== null && shown !== quoted.totalCents) {
     console.warn(`booking widget showed ${shown}, price book says ${quoted.totalCents}`);
   }
 
@@ -106,8 +119,8 @@ export async function POST(request: NextRequest) {
     p_bedrooms: rooms.bedrooms,
     p_bathrooms: rooms.bathrooms,
     p_half_baths: rooms.halfBaths,
-    p_quoted_price_cents: quoted?.totalCents ?? null,
-    p_estimated_minutes: quoted?.estimatedMinutes ?? null,
+    p_quoted_price_cents: quoted.totalCents,
+    p_estimated_minutes: quoted.estimatedMinutes,
     p_message: str(body["note"], 2000),
     p_sms_consent_text: consented ? SMS_CONSENT_TEXT : null,
     p_attribution: attributionOf(request),
@@ -129,7 +142,7 @@ export async function POST(request: NextRequest) {
       const messaging = new MessagingStore(db);
       const text = leadAckMessage({
         firstName,
-        quotedCents: quoted?.totalCents ?? null,
+        quotedCents: quoted.totalCents,
       });
 
       const messageId = await messaging.claimByKey({
