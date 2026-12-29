@@ -380,8 +380,8 @@ reset role;
 
 -- Unread office conversations cannot be hidden by clients, cleaners or anonymous
 -- callers. These rows are local verifier fixtures and never contact a provider.
-insert into leads(id, source, first_name)
-values ('a1000000-0000-4000-8000-000000000001', 'other', 'Access Test');
+insert into leads(id, source, first_name, quoted_price_cents)
+values ('a1000000-0000-4000-8000-000000000001', 'other', 'Access Test', 17000);
 insert into messages(id, channel, direction, customer_id, cleaner_id, lead_id, body)
 values
   ('a2000000-0000-4000-8000-000000000001', 'sms', 'inbound',
