@@ -5,11 +5,15 @@
 -- totals before they write; this migration is the database backstop.
 --
 -- Existing rows are left untouched. Historical leads may have a null
--- quoted_price_cents (the column has been nullable since 0023), and imported
--- or legacy jobs may carry a zero. Each CHECK is therefore added NOT VALID:
--- Postgres still enforces it on INSERT and UPDATE, and does not scan or
--- rewrite existing rows. Do not VALIDATE these constraints until a separate,
--- reviewed cleanup of any remaining 0/null rows.
+-- quoted_price_cents (the column has been nullable since 0023). Each CHECK
+-- is therefore added NOT VALID: Postgres still enforces it on INSERT and
+-- UPDATE, and does not scan or rewrite existing rows. Do not VALIDATE these
+-- constraints until a separate, reviewed cleanup of any remaining 0/null rows.
+--
+-- jobs.price_cents is intentionally unconstrained here. The jobs table
+-- mirrors Housecall Pro imports, including legacy $0 visits. A NOT VALID
+-- check would still reject UPDATEs to those rows and future $0 imports.
+-- App-level booking writes still refuse a quoted price that is not above zero.
 -- ============================================================================
 
 create or replace function record_lead(
@@ -75,11 +79,6 @@ alter table leads
   check (quoted_price_cents is not null and quoted_price_cents > 0)
   not valid;
 
-alter table jobs
-  add constraint jobs_price_cents_positive
-  check (price_cents > 0)
-  not valid;
-
 alter table recurring_plans
   add constraint recurring_plans_agreed_price_cents_positive
   check (agreed_price_cents > 0)
@@ -92,8 +91,6 @@ alter table quotes
 
 comment on constraint leads_quoted_price_cents_positive on leads is
   'New leads must carry a quoted price above zero. NOT VALID so existing null/zero rows are left in place.';
-comment on constraint jobs_price_cents_positive on jobs is
-  'New jobs must carry a price above zero. NOT VALID so existing zero-price rows are left in place.';
 comment on constraint recurring_plans_agreed_price_cents_positive on recurring_plans is
   'New recurring plans must carry an agreed price above zero. NOT VALID so existing rows are left in place.';
 comment on constraint quotes_total_cents_positive on quotes is
